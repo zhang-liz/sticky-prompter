@@ -1432,7 +1432,9 @@ struct ContentView: View {
                         .padding(.top, r.newPara ? m.fontSize * 0.55 : 0)
                         .id(r.id)
                     }
-                    Color.clear.frame(height: 340)
+                    // one full window of blank space, so even the last line
+                    // can scroll up to the top in a tall window
+                    Color.clear.frame(height: max(340, geo.size.height))
                 }
                 .padding(.horizontal, 16)
                 // no top padding in live mode: every point above the text is a
@@ -3237,6 +3239,26 @@ func runSelfTest() {
                 expectBool("steady mode still moves to the next row", auto.contentView.bounds.origin.y > top, true)
             } else {
                 expectBool("steady mode has a scroll view", false, true)
+            }
+            // a tall window still has to bring the last line up to the top:
+            // the blank space under the text must be at least one window high,
+            // or the scroll view stops early and pins the end to the bottom
+            v.enterEdit()
+            v.autoScroll = false
+            v.script = spoken.joined(separator: " ")
+            v.rebuild()
+            v.goLive()
+            win.setContentSize(NSSize(width: 420, height: 900))
+            spin(0.5)
+            if let tall = findScroll(host), let doc = tall.documentView {
+                v.jump(to: v.tokens.count - 1)
+                spin(0.8)
+                let maxOffset = doc.frame.height - tall.contentView.bounds.height
+                expectBool("last line reaches the top in a tall window",
+                           tall.contentView.bounds.origin.y > 0
+                               && tall.contentView.bounds.origin.y < maxOffset - 1, true)
+            } else {
+                expectBool("tall window has a scroll view", false, true)
             }
         } else {
             expectBool("live view has a scroll view", false, true)
